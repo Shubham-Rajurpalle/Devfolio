@@ -16,11 +16,11 @@ export const TRAVELX = {
   period: "Jan 2026 – Present",
   note: "Intern Jan–Jun 2026 · Full-time since Jul 2026 · Pune",
   points: [
-    ["Product data crawlers.", "Own the crawlers that collect large e-commerce catalogues with Playwright and Puppeteer on Google Cloud. They resume after Spot VM preemption and de-duplicate work through Redis."],
-    ["Search performance.", "Reduced airport search latency over 33K+ entries from about 250 ms to 70–80 ms on Apache Solr, and shipped a fuzzy suggester so misspelled queries still match."],
-    ["Live data reload.", "Built startup loading from an encrypted local cache and an API that refreshes reference data without restarting the service."],
-    ["Support alerting.", "Route booking failures to the matching partner support channel automatically."],
-    ["APIs and delivery.", "REST APIs in Spring Boot (JHipster) with Liquibase migrations and Redis caching; maintain Jenkins CI/CD for 2 services across 4 environments."],
+    ["Product crawlers", "Own the Playwright and Puppeteer crawlers on Google Cloud. They survive VM preemption."],
+    ["Search 3× faster", "Airport search on Apache Solr: ~250 ms → 70–80 ms, with typo-tolerant suggestions."],
+    ["Zero-restart reloads", "Reference data refreshes through an API, with no service restart."],
+    ["Smart alerting", "Booking failures go straight to the right partner's support channel."],
+    ["APIs and CI/CD", "Spring Boot REST APIs, Liquibase, Redis caching; Jenkins for 2 services × 4 environments."],
   ],
   stack: ["Java", "Spring Boot", "Apache Solr", "Redis", "Liquibase", "Playwright", "Puppeteer", "Google Cloud", "Jenkins"],
 };
@@ -39,12 +39,8 @@ export const PROJECTS = [
     kind: "Payment gateway",
     url: "https://payforge.onrender.com",
     summary:
-      "A merchant-facing payment API modelled on Razorpay and Stripe: authorize, capture, void and refund, with webhooks, fraud checks, 3-D Secure, disputes and settlement.",
-    facts: [
-      ["728", "automated tests"],
-      ["16", "payment states"],
-      ["0", "bank calls inside a DB transaction"],
-    ],
+      "A Stripe-style payment API: authorize, capture, refund, webhooks, fraud checks, 3-D Secure and disputes.",
+    proof: ["No double charges", "Rate-limited", "Survives bank timeouts"],
     decisions: [
       ["Exactly-once charging", "Idempotency keys are unique per merchant and claimed with INSERT … ON CONFLICT DO NOTHING plus a hash of the request body. A retry gets the stored response; a reused key with a different body is rejected."],
       ["Known state before every bank call", "A payment is committed as PROCESSING or CAPTURE_PENDING before the bank is called. A timeout therefore leaves a recorded, unknown outcome that reconciliation resolves, never a blind retry."],
@@ -54,7 +50,7 @@ export const PROJECTS = [
     ],
     stack: ["Java 21", "Spring Boot 4", "PostgreSQL", "Redis", "Kafka", "Liquibase", "Testcontainers", "React"],
     liveNote:
-      "The free-hosted demo uses a simulated bank and passes events in-process instead of through Kafka. It sleeps when idle, so the first load takes about a minute.",
+      "Free hosting: simulated bank, no Kafka online, first load takes ~1 min.",
   },
   {
     id: "forgeai",
@@ -62,12 +58,8 @@ export const PROJECTS = [
     kind: "AI app builder",
     url: "https://forgeai-fco5.onrender.com",
     summary:
-      "Describe an application and receive Spring Boot code streamed back token by token, grounded in a template library through retrieval and billed in credits.",
-    facts: [
-      ["SSE", "token-by-token streaming"],
-      ["1.00", "recall@5 on the retrieval eval"],
-      ["1", "model call per generation"],
-    ],
+      "Describe an app, get Spring Boot code streamed back live, grounded by RAG and billed in credits.",
+    proof: ["Streams live", "RAG-grounded", "Refunds unused credits"],
     decisions: [
       ["Reactive end to end", "Spring WebFlux, R2DBC and Server-Sent Events, with BlockHound in tests to prove nothing blocks the event loop."],
       ["Credits that cannot leak", "Credits are reserved before the model is called, then captured or refunded in the same reactive chain (Flux.usingWhen), including when the client disconnects mid-stream."],
@@ -77,7 +69,7 @@ export const PROJECTS = [
     ],
     stack: ["Java 21", "Spring WebFlux", "Spring AI", "R2DBC", "PostgreSQL + pgvector", "Redis", "Docker"],
     liveNote:
-      "To run at no cost, the live demo uses a built-in stand-in model, and sandbox execution is disabled because the free host has no Docker.",
+      "Free hosting: stand-in AI model, code sandbox off online.",
   },
 ];
 

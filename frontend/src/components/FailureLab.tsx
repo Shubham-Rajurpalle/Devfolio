@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { sleep } from "../hooks";
+import { react, type Mood } from "./Me";
+
+const REACT: Record<string, [Mood, string]> = {
+  normal: ["happy", "Charged once. Webhook signed ✓"],
+  duplicate: ["smug", "Nice try. Still one charge 😏"],
+  burst: ["laughing", "429 for the extra ten 😄"],
+  timeout: ["happy", "Reconciled. Nobody paid twice."],
+};
 
 const NODES: [string, string][] = [
   ["Client", "Client"],
@@ -90,6 +98,11 @@ export function FailureLab() {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [log]);
   useEffect(() => () => void run.current++, []);
+  useEffect(() => {
+    const onRun = (e: Event) => play((e as CustomEvent<string>).detail);
+    window.addEventListener("payforge:run", onRun);
+    return () => window.removeEventListener("payforge:run", onRun);
+  });
 
   async function play(id: string) {
     const me = ++run.current;
@@ -99,26 +112,30 @@ export function FailureLab() {
     setCharges(0);
     setRejected(0);
     setDone(null);
+    react("thinking", "Let's see what happens…");
     for (const step of scenario.steps) {
       if (run.current !== me) return;
       setLit({ at: step.at, tone: step.tone });
       setLog((all) => [...all, { id: ++ids.current, tone: step.tone, text: step.text }]);
       if (step.charges !== undefined) setCharges(step.charges);
       if (step.rejected !== undefined) setRejected((r) => r + step.rejected!);
+      if (step.tone === "err" && id === "timeout") react("shocked", "The bank went silent!");
+      if (step.tone === "warn" && id === "duplicate") react("surprised", "Same key twice?!");
       await sleep(step.ms ?? 600);
     }
     if (run.current === me) {
       setLit({ at: -1, tone: "ok" });
       setDone(scenario.outcome);
+      react(...REACT[id]);
     }
   }
 
   return (
     <div className="lab">
-      <div className="lab-head">
+      <div className="panel-head">
         <div>
-          <h4>Failure scenarios</h4>
-          <p>Choose a case to step through how the system responds. Runs in your browser.</p>
+          <h4>Try to break it</h4>
+          <p>Pick an attack. Each one replays how PayForge responds, step by step, in your browser.</p>
         </div>
         <div className="lab-tabs" role="tablist">
           {SCENARIOS.map((s) => (

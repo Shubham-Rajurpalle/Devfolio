@@ -1,300 +1,591 @@
-import { useEffect, useState } from "react";
-import {
-  APPS, EARLIER_ROLE, EMAIL, GITHUB, HIGHLIGHTS, LINKEDIN, PROJECTS, RESUME, SKILLS, TRAVELX,
-} from "./data";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { APPS, EARLIER_ROLE, EMAIL, GITHUB, LINKEDIN, PROJECTS, RESUME, SKILLS, TRAVELX } from "./data";
 import { FailureLab } from "./components/FailureLab";
-import { Lifecycle } from "./components/Lifecycle";
-import { useReveal } from "./hooks";
+import { Buddy, HeroMe, react } from "./components/Me";
+import { Palette, type Action } from "./components/Palette";
+import { StateMachine } from "./components/StateMachine";
+import { StreamDemo } from "./components/StreamDemo";
+import { isMac, useReveal, useSpotlight } from "./hooks";
 
-const NAV = [
-  ["experience", "Experience"],
-  ["projects", "Projects"],
-  ["skills", "Skills"],
-  ["contact", "Contact"],
-];
+const ROTATE = ["never double-charge.", "answer in 70 ms.", "stream AI, live.", "survive timeouts."];
+const IC = {
+  bag: "M4 8h16v11H4zM9 8V5h6v3",
+  pin: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  code: "m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
+  down: "M12 4v11m0 0-4-4m4 4 4-4M5 20h14",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
+  gh: "M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z",
+  li: "M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.3c0-1.3 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4z",
+};
 
-function Nav() {
-  const [scrolled, setScrolled] = useState(false);
+function Icon({ d, fill }: { d: string; fill?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="ic">
+      <path d={d} fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+const RESUME_NAME = "Shubham_Rajurpalle_Resume.pdf";
+
+const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+function Rotator() {
+  const [i, setI] = useState(0);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    const t = setInterval(() => setI((x) => (x + 1) % ROTATE.length), 2600);
+    return () => clearInterval(t);
   }, []);
   return (
-    <nav className={scrolled ? "scrolled" : ""}>
-      <div className="wrap nav-row">
-        <a href="#top" className="brand">
-          <span className="mark">SR</span>
-          Shubham Rajurpalle
-        </a>
-        <ul>
-          {NAV.map(([id, label]) => (
-            <li key={id}>
-              <a href={`#${id}`}>{label}</a>
-            </li>
+    <span className="rot" aria-hidden="true">
+      <span key={i} className="rot-in grad">
+        {ROTATE[i]}
+      </span>
+    </span>
+  );
+}
+
+function SecHead({ k, title, sub }: { k: string; title: ReactNode; sub?: string }) {
+  return (
+    <header className="sec-head reveal">
+      <span className="kick">{k}</span>
+      <h2>{title}</h2>
+      {sub && <p>{sub}</p>}
+    </header>
+  );
+}
+
+function Tabs({ tabs, initial = 0 }: { tabs: [string, ReactNode][]; initial?: number }) {
+  const [i, setI] = useState(initial);
+  return (
+    <div className="ptabs">
+      <div className="ptab-bar" role="tablist">
+        {tabs.map(([label], k) => (
+          <button key={label} role="tab" aria-selected={k === i} onClick={() => setI(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tabs.map(([label, node], k) => (
+        <div key={label} role="tabpanel" hidden={k !== i} className="ptab-body">
+          {node}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Decisions({ list }: { list: string[][] }) {
+  return (
+    <div className="decisions">
+      {list.map(([title, text], k) => (
+        <details key={title} open={k === 0}>
+          <summary>
+            <b>{String(k + 1).padStart(2, "0")}</b>
+            <h5>{title}</h5>
+            <i aria-hidden="true">+</i>
+          </summary>
+          <p>{text}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+type DemoId = "payforge" | "forgeai";
+type Demo = { id: DemoId; tab: number; fire?: () => void };
+
+function PayMini() {
+  return (
+    <div className="mini pf-mini" aria-hidden="true">
+      <div className="pm-track">
+        {["INITIATED", "AUTHORIZED", "CAPTURED", "SETTLED"].map((st, k) => (
+          <span key={st} style={{ animationDelay: `${k * 0.7}s` }}>
+            {st}
+          </span>
+        ))}
+      </div>
+      <div className="pm-log">
+        <p style={{ animationDelay: "0.3s" }}>
+          <b className="ok">201</b> POST /payments · key ord_1002
+        </p>
+        <p style={{ animationDelay: "1.2s" }}>
+          <b className="warn">409</b> same key again · blocked
+        </p>
+        <p style={{ animationDelay: "2.1s" }}>
+          <b className="ok">200</b> bank timeout → reconciled
+        </p>
+      </div>
+      <div className="pm-badge">
+        charged <b>1×</b>
+      </div>
+    </div>
+  );
+}
+
+function CodeMini() {
+  const lines = [
+    ["k", "@RestController"],
+    ["t", "class TodoController {"],
+    ["", "  Flux<Todo> all() {"],
+    ["s", "    return repo.findAll();"],
+    ["", "  }"],
+    ["t", "}"],
+  ];
+  return (
+    <div className="mini fa-mini" aria-hidden="true">
+      <div className="fm-bar">
+        <i />
+        <i />
+        <i />
+        <span>prompt: a todo REST API</span>
+      </div>
+      <pre>
+        {lines.map(([c, t], k) => (
+          <code key={k} className={c} style={{ animationDelay: `${k * 0.45}s`, ["--w" as string]: `${t.length}ch` }}>
+            {t}
+          </code>
+        ))}
+      </pre>
+      <div className="fm-credits">
+        credits <b>20 → 17</b> · 2 refunded
+      </div>
+    </div>
+  );
+}
+
+function ProjectCard({ index, cta, onTry }: { index: number; cta: string; onTry: () => void }) {
+  const p = PROJECTS[index];
+  return (
+    <article className={`pcard card spot ${p.id}`} id={p.id}>
+      <div className="pcard-vis">{index === 0 ? <PayMini /> : <CodeMini />}</div>
+      <div className="pcard-body">
+        <span className="kick">{p.kind}</span>
+        <h3>{p.name}</h3>
+        <p className="pcard-sum">{p.summary}</p>
+        <ul className="proof">
+          {p.proof.map((x) => (
+            <li key={x}>{x}</li>
           ))}
         </ul>
-        <a className="btn btn-sm" href={RESUME} download="Shubham_Rajurpalle_Resume.pdf">
-          Resume
-        </a>
-      </div>
-    </nav>
-  );
-}
-
-function SectionHead({ n, title, intro }: { n: string; title: string; intro?: string }) {
-  return (
-    <header className="section-head reveal">
-      <span className="label">{n}</span>
-      <h2>{title}</h2>
-      {intro && <p>{intro}</p>}
-    </header>
-  );
-}
-
-function Hero() {
-  return (
-    <header className="hero wrap" id="top">
-      <div className="hero-main">
-        <p className="label">
-          <span className="status" /> Backend Engineer at TravelX · Pune, India
-        </p>
-        <h1>
-          Backend engineer building reliable services in <span>Java and Spring Boot.</span>
-        </h1>
-        <p className="lead">
-          I'm Shubham. At TravelX I own the product data crawlers and work on search, APIs and delivery. Outside work I
-          designed and shipped two backend systems: a payment gateway and an AI app builder.
-        </p>
-        <div className="hero-actions">
-          <a className="btn btn-primary" href="#projects">
-            View projects
+        <p className="stackline">{p.stack.slice(0, 5).join(" · ")}</p>
+        <div className="pcard-cta">
+          <button className="btn primary" onClick={onTry}>
+            ▶ {cta}
+          </button>
+          <a className="textlink" href={p.url} target="_blank" rel="noreferrer" title={p.liveNote}>
+            Live site ↗
           </a>
-          <a className="btn" href={RESUME} download="Shubham_Rajurpalle_Resume.pdf">
-            Download resume
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function DemoModal({ demo, onClose }: { demo: Demo; onClose: () => void }) {
+  const p = PROJECTS.find((x) => x.id === demo.id)!;
+  const tabs: [string, ReactNode][] =
+    demo.id === "payforge"
+      ? [
+          ["Break it", <FailureLab />],
+          ["State machine", <StateMachine />],
+          ["Design decisions", <Decisions list={p.decisions} />],
+        ]
+      : [
+          ["Run it", <StreamDemo />],
+          ["Design decisions", <Decisions list={p.decisions} />],
+        ];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("lock");
+    const t = demo.fire ? window.setTimeout(demo.fire, 450) : 0;
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("lock");
+      window.clearTimeout(t);
+    };
+  }, [demo, onClose]);
+  return (
+    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal-box ${p.id}`} role="dialog" aria-modal="true" aria-label={`${p.name} demo`}>
+        <header className="modal-head">
+          <div>
+            <span className="kick">{p.kind}</span>
+            <h3>{p.name}</h3>
+          </div>
+          <button className="modal-x" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <Tabs tabs={tabs} initial={demo.tab} />
+        <p className="fine">
+          ⓘ {p.liveNote}{" "}
+          <a href={p.url} target="_blank" rel="noreferrer">
+            Open the live site ↗
           </a>
-          <span className="links">
-            <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
-            <a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
-            <a href={`mailto:${EMAIL}`}>Email</a>
-          </span>
-        </div>
+        </p>
       </div>
-      <dl className="highlights">
-        {HIGHLIGHTS.map((h) => (
-          <div key={h.label}>
-            <dd>{h.value}</dd>
-            <dt>{h.label}</dt>
-          </div>
-        ))}
-      </dl>
-    </header>
-  );
-}
-
-function Experience() {
-  return (
-    <section id="experience" className="section">
-      <div className="wrap">
-        <SectionHead n="01" title="Experience" />
-        <article className="job reveal">
-          <div className="job-side">
-            <span className="period">{TRAVELX.period}</span>
-            <span className="sub">{TRAVELX.note}</span>
-          </div>
-          <div className="job-main">
-            <h3>
-              {TRAVELX.role} <span>· {TRAVELX.company}</span>
-            </h3>
-            <ul className="points">
-              {TRAVELX.points.map(([lead, text]) => (
-                <li key={lead}>
-                  <strong>{lead}</strong> {text}
-                </li>
-              ))}
-            </ul>
-            <ul className="tags">
-              {TRAVELX.stack.map((t) => <li key={t}>{t}</li>)}
-            </ul>
-          </div>
-        </article>
-        <article className="job reveal">
-          <div className="job-side">
-            <span className="period">{EARLIER_ROLE.period}</span>
-          </div>
-          <div className="job-main">
-            <h3>
-              {EARLIER_ROLE.role} <span>· {EARLIER_ROLE.company}</span>
-            </h3>
-            <p className="muted">{EARLIER_ROLE.text}</p>
-          </div>
-        </article>
-      </div>
-    </section>
-  );
-}
-
-function Projects() {
-  return (
-    <section id="projects" className="section alt">
-      <div className="wrap">
-        <SectionHead
-          n="02"
-          title="Selected projects"
-          intro="Two systems I designed, built and deployed end to end, each with design notes, tests and a live demo."
-        />
-        {PROJECTS.map((p, i) => (
-          <article className="case reveal" id={p.id} key={p.id}>
-            <div className="case-top">
-              <div>
-                <span className="label">
-                  {String(i + 1).padStart(2, "0")} · {p.kind}
-                </span>
-                <h3>{p.name}</h3>
-                <p className="case-summary">{p.summary}</p>
-              </div>
-              <dl className="facts">
-                {p.facts.map(([v, l]) => (
-                  <div key={l}>
-                    <dd>{v}</dd>
-                    <dt>{l}</dt>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {p.id === "payforge" ? <FailureLab /> : <Lifecycle />}
-
-            <div className="case-grid">
-              <div>
-                <h4>Key engineering decisions</h4>
-                <ol className="decisions">
-                  {p.decisions.map(([title, text]) => (
-                    <li key={title}>
-                      <h5>{title}</h5>
-                      <p>{text}</p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <aside className="case-aside">
-                <h4>Stack</h4>
-                <ul className="tags">
-                  {p.stack.map((t) => <li key={t}>{t}</li>)}
-                </ul>
-                <h4>Live demo</h4>
-                <p className="muted small">{p.liveNote}</p>
-                <a className="btn btn-primary" href={p.url} target="_blank" rel="noreferrer">
-                  Open {p.name} ↗
-                </a>
-                <p className="muted small">Source code available on request.</p>
-              </aside>
-            </div>
-          </article>
-        ))}
-
-        <div className="earlier reveal">
-          <h4>Earlier work · Android</h4>
-          <ul>
-            {APPS.map((a) => (
-              <li key={a.name}>
-                <img src={a.image} alt="" width={56} height={56} loading="lazy" />
-                <div>
-                  <h5>{a.name}</h5>
-                  <p>{a.line}</p>
-                  <span>{a.note}</span>
-                </div>
-                <div className="earlier-links">
-                  <a href={a.code} target="_blank" rel="noreferrer">Code ↗</a>
-                  <a href={a.demo} target="_blank" rel="noreferrer">Run in browser ↗</a>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Skills() {
-  return (
-    <section id="skills" className="section">
-      <div className="wrap two-col">
-        <div>
-          <SectionHead n="03" title="Skills" />
-          <dl className="skills reveal">
-            {SKILLS.map(([group, items]) => (
-              <div key={group}>
-                <dt>{group}</dt>
-                <dd>{items}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div>
-          <SectionHead n="04" title="Education" />
-          <div className="edu reveal">
-            <h3>B.Tech, Computer Science and Engineering</h3>
-            <p className="muted">SGGSIE&amp;T, Nanded · 2022 – 2026 · CGPA 8.64 / 10</p>
-            <h4>Achievements</h4>
-            <ul className="points">
-              <li>1st Runner-Up at HackFusion (100+ teams) and Hackspectra (50+ teams) as team lead.</li>
-              <li>400+ data structures and algorithms problems solved on GeeksforGeeks and LeetCode.</li>
-              <li>Founded the Story Network YouTube channel, 250K+ subscribers.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Contact() {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(EMAIL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.location.href = `mailto:${EMAIL}`;
-    }
-  };
-  return (
-    <section id="contact" className="section alt">
-      <div className="wrap contact reveal">
-        <span className="label">05</span>
-        <h2>Let's talk.</h2>
-        <p>I'm open to backend engineering roles. The fastest way to reach me is email.</p>
-        <div className="contact-row">
-          <a className="btn btn-primary" href={`mailto:${EMAIL}`}>{EMAIL}</a>
-          <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy email"}</button>
-          <a className="btn" href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a className="btn" href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
-        </div>
-      </div>
-    </section>
+    </div>
   );
 }
 
 export default function App() {
   useReveal();
+  useSpotlight();
+  const [scrolled, setScrolled] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [demo, setDemo] = useState<Demo | null>(null);
+  const closeDemo = useCallback(() => setDemo(null), []);
+  const bar = useRef<HTMLDivElement>(null);
+  const keyHint = isMac() ? "⌘K" : "Ctrl K";
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const copyEmail = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(EMAIL);
+      notify(`Copied ${EMAIL}`);
+      react("happy", "Copied! Talk soon 🙌");
+    } catch {
+      window.location.href = `mailto:${EMAIL}`;
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? window.scrollY / max : 0})`;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((o) => !o);
+      } else if (e.key === "/" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        setPalette(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const actions = useMemo<Action[]>(() => {
+    const scenario = (id: string, label: string): Action => ({
+      id: `pf-${id}`,
+      group: "Break PayForge",
+      label,
+      hint: "demo",
+      run: () => setDemo({ id: "payforge", tab: 0, fire: () => window.dispatchEvent(new CustomEvent("payforge:run", { detail: id })) }),
+    });
+    return [
+      { id: "go-work", group: "Go to", label: "Work at TravelX", run: () => go("work") },
+      { id: "go-payforge", group: "Go to", label: "PayForge · payment gateway", run: () => go("payforge") },
+      { id: "go-forgeai", group: "Go to", label: "ForgeAI · AI app builder", run: () => go("forgeai") },
+      { id: "go-contact", group: "Go to", label: "Contact", run: () => go("contact") },
+      scenario("duplicate", "Send a duplicate payment"),
+      scenario("burst", "Flood it with 30 requests"),
+      scenario("timeout", "Make the bank time out"),
+      {
+        id: "pf-states",
+        group: "Explore",
+        label: "PayForge state machine (16 states)",
+        run: () => setDemo({ id: "payforge", tab: 1 }),
+      },
+      {
+        id: "fa-run",
+        group: "Run ForgeAI",
+        label: "Stream a generation, then pull the plug",
+        hint: "demo",
+        run: () => setDemo({ id: "forgeai", tab: 0, fire: () => window.dispatchEvent(new Event("forgeai:run")) }),
+      },
+      { id: "copy", group: "Contact", label: "Copy my email address", run: copyEmail },
+      {
+        id: "resume",
+        group: "Open",
+        label: "Download résumé (PDF)",
+        run: () => {
+          const a = document.createElement("a");
+          a.href = RESUME;
+          a.download = RESUME_NAME;
+          a.click();
+        },
+      },
+      { id: "gh", group: "Open", label: "GitHub", hint: "↗", run: () => window.open(GITHUB, "_blank", "noopener") },
+      { id: "li", group: "Open", label: "LinkedIn", hint: "↗", run: () => window.open(LINKEDIN, "_blank", "noopener") },
+      ...PROJECTS.map((p) => ({
+        id: `live-${p.id}`,
+        group: "Open",
+        label: `${p.name} live demo`,
+        hint: "↗",
+        run: () => window.open(p.url, "_blank", "noopener"),
+      })),
+    ];
+  }, [copyEmail]);
+
   return (
     <>
-      <Nav />
+      <div className="progress" ref={bar} aria-hidden="true" />
+      <div className="bg" aria-hidden="true">
+        <div className="bg-grid" />
+        <div className="orb o1" />
+        <div className="orb o2" />
+        <div className="orb o3" />
+      </div>
+
+      <header className={`nav ${scrolled ? "scrolled" : ""}`}>
+        <a href="#top" className="brand">
+          <span className="mark">SR</span>
+          <span className="brand-name">Shubham Rajurpalle</span>
+        </a>
+        <nav className="nav-links" aria-label="Sections">
+          <a href="#work">Work</a>
+          <a href="#projects">Projects</a>
+          <a href="#contact">Contact</a>
+        </nav>
+        <div className="nav-right">
+          <button className="kbd-btn" onClick={() => setPalette(true)} aria-label="Open command menu">
+            <span>Explore</span>
+            <kbd>{keyHint}</kbd>
+          </button>
+          <a className="btn primary sm" href={RESUME} download={RESUME_NAME}>
+            Résumé
+          </a>
+        </div>
+      </header>
+
       <main>
-        <Hero />
-        <Experience />
-        <Projects />
-        <Skills />
-        <Contact />
+        <section className="hero" id="top">
+          <div className="wrap hero-grid">
+            <div className="hero-copy">
+              <p className="hello">
+                <span className="wave">👋</span> Hi, I'm
+              </p>
+              <h1 className="name">
+                Shubham
+                <br />
+                <span className="grad">Rajurpalle</span>
+              </h1>
+              <p className="tagline">
+                <span className="sr-only">Backend engineer. I build systems that never double-charge.</span>
+                <span aria-hidden="true">Backend engineer. I build systems that </span>
+                <Rotator />
+              </p>
+              <ul className="idrow">
+                <li>
+                  <Icon d={IC.bag} /> Backend Engineer @ TravelX
+                </li>
+                <li>
+                  <Icon d={IC.pin} /> Pune, India
+                </li>
+                <li>
+                  <Icon d={IC.code} /> Java · Spring Boot
+                </li>
+              </ul>
+              <div className="cta">
+                <a className="btn primary lg" href={RESUME} download={RESUME_NAME}>
+                  <Icon d={IC.down} /> Download résumé
+                </a>
+                <a className="btn ghost lg" href="#projects">
+                  See my work <span className="arr">→</span>
+                </a>
+              </div>
+              <div className="socials">
+                <a href={GITHUB} target="_blank" rel="noreferrer" aria-label="GitHub">
+                  <Icon d={IC.gh} fill />
+                </a>
+                <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="LinkedIn">
+                  <Icon d={IC.li} fill />
+                </a>
+                <button onClick={copyEmail} aria-label="Copy email">
+                  <Icon d={IC.mail} />
+                </button>
+                <span className="hint">
+                  press <kbd>{keyHint}</kbd> to explore
+                </span>
+              </div>
+            </div>
+            <div className="hero-vis">
+              <HeroMe />
+            </div>
+          </div>
+          <a className="scroll-cue" href="#work" aria-label="Scroll down">
+            <span />
+          </a>
+        </section>
+
+        <section id="work" className="sec">
+          <div className="wrap">
+            <SecHead k="01 / Work" title="Where I ship today." />
+            <article className="job card spot reveal">
+              <header className="job-head">
+                <span className="job-logo">TX</span>
+                <div>
+                  <h3>
+                    {TRAVELX.role} <span>@ {TRAVELX.company}</span>
+                  </h3>
+                  <p className="mono">
+                    {TRAVELX.period} · {TRAVELX.note}
+                  </p>
+                </div>
+                <span className="badge">
+                  <i className="led" /> Current
+                </span>
+              </header>
+              <ul className="job-pts">
+                {TRAVELX.points.map(([lead, text]) => (
+                  <li key={lead}>
+                    <h5>{lead.replace(/\.$/, "")}</h5>
+                    <p>{text}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="chips">
+                {TRAVELX.stack.map((s) => (
+                  <span key={s}>{s}</span>
+                ))}
+              </div>
+            </article>
+            <p className="job-prev reveal">
+              <span className="mono">{EARLIER_ROLE.period}</span>
+              <b>{EARLIER_ROLE.role}</b> · {EARLIER_ROLE.company}. {EARLIER_ROLE.text}
+            </p>
+          </div>
+        </section>
+
+        <section id="projects" className="sec">
+          <div className="wrap">
+            <SecHead
+              k="02 / Projects"
+              title={
+                <>
+                  Built end to end. <span className="grad">Go ahead, break them.</span>
+                </>
+              }
+            />
+            <div className="pcards reveal">
+              <ProjectCard index={0} cta="Try to break it" onTry={() => setDemo({ id: "payforge", tab: 0 })} />
+              <ProjectCard index={1} cta="Run it here" onTry={() => setDemo({ id: "forgeai", tab: 0 })} />
+            </div>
+          </div>
+        </section>
+
+        <section id="earlier" className="sec">
+          <div className="wrap">
+            <SecHead k="03 / Before backend" title="Android apps and hackathon wins." />
+            <div className="apps reveal">
+              {APPS.map((a) => (
+                <article key={a.name} className="app card spot">
+                  <img src={a.image} alt="" width={64} height={64} loading="lazy" />
+                  <h3>{a.name}</h3>
+                  <p>{a.line}</p>
+                  <span className="mono app-note">{a.note}</span>
+                  <div className="app-links">
+                    <a href={a.demo} target="_blank" rel="noreferrer">
+                      Run in browser ↗
+                    </a>
+                    <a href={a.code} target="_blank" rel="noreferrer">
+                      Code ↗
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="skills" className="sec">
+          <div className="wrap two">
+            <div>
+              <SecHead k="04 / Toolbox" title="What I work with." />
+              <div className="skills reveal">
+                {SKILLS.map(([group, items]) => (
+                  <div key={group} className="sk">
+                    <span className="mono">{group}</span>
+                    <div className="chips">
+                      {items.split(", ").map((s) => (
+                        <span key={s}>{s}</span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <SecHead k="05 / Education" title="Where I learned." />
+              <div className="edu card spot reveal">
+                <h3>B.Tech, Computer Science and Engineering</h3>
+                <p className="mono">SGGSIE&amp;T, Nanded · 2022 – 2026</p>
+                <div className="cgpa">
+                  <b>8.64</b>
+                  <span>/ 10 CGPA</span>
+                </div>
+                <ul>
+                  <li>
+                    <b>400+</b> data structures and algorithms problems on GeeksforGeeks and LeetCode.
+                  </li>
+                  <li>
+                    Founded the <b>Story Network</b> YouTube channel: <b>250K+</b> subscribers.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="contact" className="contact">
+          <div className="wrap reveal">
+            <span className="kick">07 / Contact</span>
+            <h2>
+              Building something that has to <span className="grad">stay correct under load?</span>
+            </h2>
+            <p>Let's talk backend, payments, search or AI systems. Email is the fastest way to reach me.</p>
+            <div className="cta center">
+              <button className="btn primary lg" onClick={copyEmail}>
+                Copy email address
+              </button>
+              <a className="btn ghost lg" href={`mailto:${EMAIL}`}>
+                {EMAIL}
+              </a>
+            </div>
+            <div className="hero-meta center">
+              <a href={GITHUB} target="_blank" rel="noreferrer">
+                GitHub ↗
+              </a>
+              <a href={LINKEDIN} target="_blank" rel="noreferrer">
+                LinkedIn ↗
+              </a>
+              <a href={RESUME} download={RESUME_NAME}>
+                Résumé (PDF)
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
-      <footer className="wrap footer">
+
+      <footer className="footer wrap">
         <span>© 2026 Shubham Rajurpalle</span>
-        <span>Built with React and TypeScript</span>
+        <span>
+          Designed and built from scratch · React + TypeScript · press <kbd>{keyHint}</kbd>
+        </span>
       </footer>
+
+      <Buddy />
+      {demo && <DemoModal demo={demo} onClose={closeDemo} />}
+      <Palette actions={actions} open={palette} onClose={() => setPalette(false)} />
+      <div className={`toast ${toast ? "show" : ""}`} role="status">
+        {toast}
+      </div>
     </>
   );
 }
