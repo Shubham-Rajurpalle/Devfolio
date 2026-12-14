@@ -11,7 +11,7 @@ function answer(command: string): { text: string; mood: Mood } {
     case "whoami":
       return { text: "Shubham. Backend engineer at TravelX. Java, Spring Boot, and too much coffee.", mood: "smug" };
     case "projects":
-      return { text: `PayForge  ${PAYFORGE_URL}\nForgeAI   ${FORGEAI_URL}\nAll code  ${GITHUB}`, mood: "happy" };
+      return { text: `PayForge  ${PAYFORGE_URL}\nForgeAI   ${FORGEAI_URL}\nGitHub    ${GITHUB}`, mood: "happy" };
     case "resume":
       return { text: "Downloading the resume…", mood: "happy" };
     case "contact":
